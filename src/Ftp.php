@@ -1418,7 +1418,7 @@ class Ftp implements FtpInterface
                     $entry['type'] = 1;
                 } elseif ($regs[1] === "l") {
                     $entry['type'] = 2;
-                    if (preg_match("/(.+) ->.*/", $entry['name'], $regs) !== false) {
+                    if (preg_match("/(.+) ->.*/", $entry['name'], $regs) === 1) {
                         $entry['name'] = $regs[1];
                     }
                 } else {
