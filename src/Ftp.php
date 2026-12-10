@@ -590,6 +590,57 @@ class Ftp implements FtpInterface
     }
 
     /**
+     * returns a safe local path for a server-provided entry name
+     *
+     * @param           string          $root           download root directory
+     * @param           string          $local          current local directory
+     * @param           string          $name           server-provided entry name
+     * @return          string
+     */
+    private function getSafeDownloadPath(string $root, string $local, string $name) : string
+    {
+        if (
+            $name === "" ||
+            $name === "." ||
+            $name === ".." ||
+            str_contains($name, "/") ||
+            str_contains($name, "\\") ||
+            str_contains($name, "\0")
+        ) {
+            throw new FtpException("unsafe filename returned by the FTP server");
+        }
+
+        $rootPath = realpath($root);
+        if ($rootPath === false) {
+            throw new FtpException("could not resolve local download directory");
+        }
+
+        $destination = $local.DIRECTORY_SEPARATOR.$name;
+        $destinationPath = realpath($destination);
+        if ($destinationPath !== false) {
+            if (
+                $destinationPath !== $rootPath &&
+                !str_starts_with($destinationPath, $rootPath.DIRECTORY_SEPARATOR)
+            ) {
+                throw new FtpException("FTP entry resolves outside the local download directory");
+            }
+
+            return $destination;
+        }
+
+        $parentPath = realpath(dirname($destination));
+        if (
+            $parentPath === false ||
+            ($parentPath !== $rootPath &&
+            !str_starts_with($parentPath, $rootPath.DIRECTORY_SEPARATOR))
+        ) {
+            throw new FtpException("FTP entry resolves outside the local download directory");
+        }
+
+        return $destination;
+    }
+
+    /**
      * gets a directory with all contents from the server
      *
      * @author          David Lienhard <github@lienhard.win>
@@ -601,8 +652,6 @@ class Ftp implements FtpInterface
      */
     public function getDir(string $local, string $remote, int|string $mode = "auto", bool $failfast = true) : void
     {
-        $start = microtime(true);
-
         $this->sanityCheck(__FUNCTION__);
 
         if (file_exists($local) && !is_dir($local)) {
@@ -613,15 +662,44 @@ class Ftp implements FtpInterface
             throw new FtpException("could not create local directory '".$local."'");
         }
 
+        $rootPath = realpath($local);
+        if ($rootPath === false) {
+            throw new FtpException("could not resolve local download directory");
+        }
+
+        $this->getDirRecursive($rootPath, $rootPath, $remote, $mode, $failfast);
+    }
+
+    /**
+     * recursively downloads a directory while enforcing the original download root
+     *
+     * @param           string           $root        canonical local download root
+     * @param           string           $local       current local directory
+     * @param           string           $remote      the remote directory
+     * @param           int|string       $mode        auto for autodetect or FTP_ASCII for ascii or FTP_BINARY for binary upload
+     * @param           bool             $failfast    whether to stop as soon as an error occurs
+     */
+    private function getDirRecursive(
+        string $root,
+        string $local,
+        string $remote,
+        int|string $mode,
+        bool $failfast
+    ) : void
+    {
+        $start = microtime(true);
         $error = false;
 
         $dir = $this->dirList($remote);
         foreach ($dir as $object) {
+            $destination = $this->getSafeDownloadPath($root, $local, strval($object['name']));
+
             if ($object['type'] === 1) {
                 try {
-                    mkdir($local.DIRECTORY_SEPARATOR.$object['name']);
-                    $this->getDir(
-                        $local.DIRECTORY_SEPARATOR.$object['name'],
+                    mkdir($destination);
+                    $this->getDirRecursive(
+                        $root,
+                        $destination,
                         $remote."/".$object['name'],
                         $mode,
                         $failfast
@@ -635,7 +713,7 @@ class Ftp implements FtpInterface
             } else {
                 try {
                     $this->get(
-                        $local.DIRECTORY_SEPARATOR.$object['name'],
+                        $destination,
                         $remote."/".$object['name'],
                         $mode
                     );
