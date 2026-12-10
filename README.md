@@ -17,6 +17,19 @@ composer require davidlienhard/ftp:^1
 
 *Note: davidlienhard/ftp requires PHP 8.1*
 
+## Secure connections
+
+Connections use explicit FTPS by default. Pass `false` as the optional sixth
+argument to `connect()` only when the FTP server requires an unencrypted
+connection:
+
+```php
+$ftp->connect("ftp.example.com", "username", "password", 21, 30, true);
+
+// Legacy plaintext FTP
+$ftp->connect("ftp.example.com", "username", "password", 21, 30, false);
+```
+
 ## License
 
 The MIT License (MIT). Please see [LICENSE](https://github.com/davidlienhard/ftp/blob/master/LICENSE) for more information.

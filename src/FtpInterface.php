@@ -43,13 +43,15 @@ interface FtpInterface
      * @param           string          $pass           password to connect with. or null to use anonymous password
      * @param           int             $port           port to connect to
      * @param           int             $timeout        timeout in seconds
+     * @param           bool            $ssl            use explicit FTP over TLS
      */
     public function connect(
         string $host,
         string $user,
         string|null $pass,
         int $port = 21,
-        int $timeout = 30
+        int $timeout = 30,
+        bool $ssl = true
     ) : void;
 
     /**

@@ -103,13 +103,15 @@ class Ftp implements FtpInterface
      * @param           string          $pass           password to connect with. or null to use anonymous password
      * @param           int             $port           port to connect to
      * @param           int             $timeout        timeout in seconds
+     * @param           bool            $ssl            use explicit FTP over TLS
      */
     public function connect(
         string $host,
         string $user,
         string|null $pass,
         int $port = 21,
-        int $timeout = 30
+        int $timeout = 30,
+        bool $ssl = true
     ) : void {
         $start = microtime(true);
 
@@ -122,7 +124,8 @@ class Ftp implements FtpInterface
         // connect
         $this->debug("connecting to '".$host.":".$port."'", __FUNCTION__);
 
-        $caller = new FunctionCaller("ftp_connect", $host, $port);
+        $function = $ssl ? "ftp_ssl_connect" : "ftp_connect";
+        $caller = new FunctionCaller($function, $host, $port, $timeout);
         $ftp = $caller->getResult();
 
         // connection failed
